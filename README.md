@@ -24,7 +24,7 @@ Resistors R2 and R10 on the circuit board need to be removed and a 10K resistor 
 
 The WBR3 module needs to be placed in an ESP8266 code burner and the jumpers from ESP32-C3 connected to the TX and RX pins (UART0 TX -> UART1 RX etc). Do not power the code burner via USB port or the UART bridge chip will interfere with UART0. Supply power directly to the 5V and GND headers. Ensure that there is a common ground between the device and code burner power supplies.  
 
-<img src="extras/c3Install.jpg" width="400" height="300"> <img src="extras/WBR3replace.jpg" width="400" height="300"> <img src="extras/burner.jpg" width="400" height="300">
+<img src="extras/c3Install.png" width="400" height="300"> <img src="extras/WBR3replace.jpg" width="400" height="300"> <img src="extras/burner.jpg" width="400" height="300">
 
 When the device wakes up, it will output all of its current DataPoint values which will be shown on the sniffer web page - `TSN.htm`, see below.
 For each DataPoint, the output format is:
