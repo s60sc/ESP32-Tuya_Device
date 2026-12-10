@@ -442,6 +442,10 @@
         transform: translate(50%,50%); 
       }
       
+      .btnText {
+        transform: translate(0%,70%); 
+      }
+      
       .miniButs {
         width: calc(var(--buttonSize) * 5);  
         height: var(--buttonDbl);
@@ -540,7 +544,7 @@
       <button class="tablinks" name="ShowLog">Show Log</button>
       <button class="tablinks" name="EditConfig">Edit Config</button>
       <button class="tablinks" name="DeviceHub" style="display: none;">Hub</button>
-      <a href="/web?OTA.htm"><button class="tablinks">OTA Upload</button></a>
+      <button class="tablinks" onclick="window.location.href='/web?OTA.htm'">OTA Upload</button>
     </div>
     <br><br><br>
     <div id="Thermo" class="tabcontent" style="display:block">
@@ -1048,12 +1052,9 @@
       const doHeartbeat = true;
       const doInitSSE = false;
  
-      const scriptFiles = ['/web?common.js', '../../CommonMaster/Latest/common.js'];
-      for (let i = 0; i < scriptFiles.length; i++) {
-        const scriptElement = document.createElement('script');
-        scriptElement.src = scriptFiles[i];
-        document.body.appendChild(scriptElement);
-      }
+      const scriptElement = document.createElement('script');
+      scriptElement.src = (window.location.protocol === "file:") ? '../../CommonMaster/common.js' : '/web?common.js';
+      document.body.appendChild(scriptElement);
 
       window.addEventListener('load', function() {
         initialise();

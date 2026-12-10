@@ -452,6 +452,9 @@
         transform: translate(50%,50%); 
       } 
 
+      .btnText {
+        transform: translate(0%,70%); 
+      }
 
     </style>
   </head>
@@ -461,7 +464,7 @@
       <button class="tablinks active" name="ShowLog">Show Log</button>
       <button class="tablinks" name="EditConfig">Edit Config</button>
       <button class="tablinks" name="DeviceHub" style="display: none;">Hub
-      <a href="/web?OTA.htm"><button class="tablinks">OTA Upload</button></a>
+      <button class="tablinks" onclick="window.location.href='/web?OTA.htm'">OTA Upload</button>
     </div>
     <br><br><br>
     <div id="ShowLog" class="tabcontent" style="display: inherit;">
@@ -632,13 +635,10 @@
       const doHeartbeat = true;
       const doInitSSE = false;
 
-      const scriptFiles = ['/web?common.js', '../../CommonMaster/Latest/common.js'];
-      for (let i = 0; i < scriptFiles.length; i++) {
-        const scriptElement = document.createElement('script');
-        scriptElement.src = scriptFiles[i];
-        document.body.appendChild(scriptElement);
-      }
-
+      const scriptElement = document.createElement('script');
+      scriptElement.src = (window.location.protocol === "file:") ? '../../CommonMaster/common.js' : '/web?common.js';
+      document.body.appendChild(scriptElement);
+      
       window.addEventListener('load', function() {
         initialise();
       });
