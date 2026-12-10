@@ -18,11 +18,13 @@ The app works in two modes:
 <img src="extras/AVATTO-WiFi-Smart-Thermostat.jpg" width="400" height="300">
 
 ### Sniffer Mode
-The device needs to be opened up and the WBR3 module heat gunned off the board, and the ESP32-C3FN4 module soldered in its place, **after** it has been programmed with the app to allow subsequent changes to be made via OTA. Temporary jumpers need to be added to provide a 5V supply to the device and to connect UART1 on the ESP32-C3 (any two convenient pins) to UART0 on the WBR3.  
+The device needs to be opened up and the WBR3 module heat gunned off the board, and the ESP32-C3FN4 module soldered in its place, **after** it has been programmed with the app to allow subsequent changes to be made via OTA. Temporary jumpers need to be added to provide a 5V supply to the device and to connect UART1 on the ESP32-C3 (any two convenient pins) to UART0 on the WBR3.
 
-The WBR3 module needs to be placed in an ESP8266 code burner and the jumpers from ESP32-C3 connected to the TX and RX pins (UART0 TX -> UART1 RX etc). Do not power the code burner via USB port or the UART bridge chip will interfere with UART0. Supply power directly to the 5V and GND headers. Ensure that there is a common ground between the device and code burner power supplies. .
+Resistors R2 and R10 on the circuit board need to be removed and a 10K resistor soldered in the R2 location, with a connection added between the tabs of R2 and R10 as shown in image below. This pulls up the ESP32C3  EN and GPIO8 pins. The additional wiring is not necessary and only added for development and testing.
 
-<img src="extras/WBR3replace.jpg" width="400" height="300"> <img src="extras/burner.jpg" width="400" height="300"> 
+The WBR3 module needs to be placed in an ESP8266 code burner and the jumpers from ESP32-C3 connected to the TX and RX pins (UART0 TX -> UART1 RX etc). Do not power the code burner via USB port or the UART bridge chip will interfere with UART0. Supply power directly to the 5V and GND headers. Ensure that there is a common ground between the device and code burner power supplies.  
+
+<img src="extras/c3Install.jpg" width="400" height="300"> <img src="extras/WBR3replace.jpg" width="400" height="300"> <img src="extras/burner.jpg" width="400" height="300">
 
 When the device wakes up, it will output all of its current DataPoint values which will be shown on the sniffer web page - `TSN.htm`, see below.
 For each DataPoint, the output format is:

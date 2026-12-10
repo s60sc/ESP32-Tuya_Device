@@ -8,27 +8,18 @@
 
 #include "appGlobals.h"
 
-static bool startedUp = false;
-
 void setup() {
-  logSetup();
-  // prep SD card storage & load saved user configuration
-  if (startStorage()) loadConfig();
-  
-#ifdef DEV_ONLY
-  devSetup();
-#endif
-
-  // connect wifi or start config AP if router details not available
-  startNetwork();
-  if (startWebServer()) {
-    prepUarts();
-    delay(5000);
-    startedUp = true;
-    checkMemory();
+  bool res = utilsStartup();
+  // start webserver
+  if (startNetwork()) {
+    if (res) {
+      appSetup();
+      checkMemory();
+    }
   }
+  checkAppReady();
 }
 
 void loop() {
-  startedUp ? heartBeat() : delay(1000);
+  appSetupDone ? heartBeat() : delay(1000);
 }

@@ -175,7 +175,7 @@ static void checkSchedule() {
     startTime = millis();
     char formatted[10];
     sprintf(formatted, "%0.1f", (float)(schedule[currentSlot][TGT_TEMP] / 10.0));
-    LOG_INF("Activate schedule W%u: Temp %s for %u mins", currentSlot + 1, formatted, slotDuration / 1000 / 60);
+    LOG_INF("Activate schedule W%u: Temp %s for %ld mins", currentSlot + 1, formatted, slotDuration / 1000 / 60);
     updateAppStatus("tgtTemp", formatted);    
   }
 }
@@ -279,7 +279,7 @@ static void processDP() {
       if (!heatingOn && startTime > 0) {
         // add this heating time to total
         heatingElapsed += (millis() - startTime);   
-        LOG_INF("Heating session lasted %u secs", (millis() - startTime) / 1000);
+        LOG_INF("Heating session lasted %lu secs", (millis() - startTime) / 1000);
         startTime = 0;      
       }
     break;
@@ -376,6 +376,13 @@ void processMCUcmd() {
     break;
     default: LOG_ERR("Unhandled command number %u", mcuTuya.tuyaCmd);
   }
+}
+
+bool appSetup() {
+  prepUarts();
+  delay(5000);
+  appSetupDone = true;
+  return true;
 }
 
 /************************ webServer callbacks *************************/
@@ -483,7 +490,7 @@ void appSpecificWsHandler(const char* wsMsg) {
     case 'S':
       // status request
       buildJsonString(wsLen); // required config number
-      logPrint("%s\n", jsonBuff);
+      LOG_RAW("%s\n", jsonBuff);
     break;
     case 'U':
       // update or control request
@@ -502,10 +509,10 @@ void appSpecificWsHandler(const char* wsMsg) {
   }
 }
 
-void buildAppJsonString(bool filter) {
+char* buildAppJsonString(bool filter) {
   // build app specific part of json string for MCU status
   char* p = jsonBuff + 1;
-  *p = 0;
+  return p;
 }
 
 esp_err_t appSpecificWebHandler(httpd_req_t *req, const char* variable, const char* value) {
@@ -542,7 +549,7 @@ bool appDataFiles() {
   return true;
 }
 
-void doAppPing() {}
+void doAppPing(bool timeSynced) {}
 
 void OTAprereq() {
   stopPing();

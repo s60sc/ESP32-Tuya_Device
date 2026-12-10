@@ -43,7 +43,7 @@ bool useIOextender = false;
 static TaskHandle_t wifiHandle = NULL;
 static TaskHandle_t mcuHandle = NULL;
 static SemaphoreHandle_t readMutex = NULL; // prevent uart contention
-SemaphoreHandle_t writeMutex = NULL; // prevent Web monitor / heartbeat contention
+static SemaphoreHandle_t writeMutex = NULL; // prevent Web monitor / heartbeat contention
 static QueueHandle_t uartQueue[2];
 static uart_event_t uartEvent[2];
 tuyaStruct mcuTuya;
@@ -272,53 +272,55 @@ void processTuyaMsg(const char* wsMsg) {
   // receive external Tuya commands from Web monitor or heartbeat task and format then for output
   // DP based command input comprises: destination command DP_id data_type data (format depends on data_type)
   // Non DP command input comprises: destination command data_as_individual_bytes
-  xSemaphoreTake(writeMutex, portMAX_DELAY);
-  uint8_t tuyaCmd[BUFF_LEN]; // numeric conversion of console command string
-  int uartNum;
-  if ((char)wsMsg[0] == uart[0].uartId) uartNum = 0;
-  else if ((char)wsMsg[0] == uart[1].uartId) uartNum = 1;
-  else {
-    if (strlen(wsMsg) > 1) LOG_ERR("Invalid command destination: %c, needs to be %c or %c\n", (char)wsMsg[0], uart[0].uartId, uart[1].uartId);
+  if (writeMutex != NULL) {
+    xSemaphoreTake(writeMutex, portMAX_DELAY);
+    uint8_t tuyaCmd[BUFF_LEN]; // numeric conversion of console command string
+    int uartNum;
+    if ((char)wsMsg[0] == uart[0].uartId) uartNum = 0;
+    else if ((char)wsMsg[0] == uart[1].uartId) uartNum = 1;
+    else {
+      if (strlen(wsMsg) > 1) LOG_ERR("Invalid command destination: %c, needs to be %c or %c\n", (char)wsMsg[0], uart[0].uartId, uart[1].uartId);
+      xSemaphoreGive(writeMutex);
+      return;
+    }
+    int idx = 5; // index to start of data section
+    tuyaCmd[3] = (uint8_t)(getNumber((const char*)wsMsg, true) & 0xFF); // command id
+    bool isDP = (tuyaCmd[3] == 6 || tuyaCmd[3] == 7) ? true : false;
+    if (isDP) {
+      tuyaCmd[6] = (uint8_t)(getNumber((const char*)wsMsg) & 0xFF); // datapoint id
+      tuyaCmd[7] = (uint8_t)(getNumber((const char*)wsMsg) & 0xFF); // data type
+      if (tuyaCmd[7] == 2) {
+        // decompose integer into big endian 4 bytes
+        int32_t intVal = getNumber((const char*)wsMsg);
+        for (int i = 0; i < 4; i++) tuyaCmd[13 - i] = intVal >> (8 * i);
+        idx = 13;
+      } else idx = 9; // all other types
+    }
+
+    // data part
+    int32_t thisNum;
+    while ((thisNum = getNumber((const char*)wsMsg)) != LONG_MIN) {
+      tuyaCmd[++idx] = (uint8_t)(thisNum & 0xFF);
+    } 
+
+    // derive rest of tuya command 
+    tuyaCmd[0] = 0x55; // header
+    tuyaCmd[1] = 0xaa; // header
+    tuyaCmd[2] = uartNum == 0 ? 0x00 : 0x03; // wifi sends version 0, mcu sends version 3
+    tuyaCmd[4] = (uint8_t)((idx - 5) >> 8); // high byte of data length
+    tuyaCmd[5] = (uint8_t)((idx - 5) & 0xFF); // low byte of data length
+    if (isDP) {
+      // datapoint data length
+      tuyaCmd[8] = (uint8_t)((idx - 9) >> 8); // high byte of data length
+      tuyaCmd[9] = (uint8_t)((idx - 9) & 0xFF); // low byte of data length
+    }
+    tuyaCmd[++idx] = 0; // checksum is modulo 256 of command content summation 
+    for (int i = 0; i < idx; i++) tuyaCmd[idx] += tuyaCmd[i]; 
+    
+    // send tuya command to selected uart
+    int tuyaWrote = uart_write_bytes((uart_port_t)(uartNum + uOffset), tuyaCmd, idx + 1);
+    if (tuyaWrote == idx + 1) formatTuya(uartNum, (const byte*)tuyaCmd, tuyaWrote, false);
+    else LOG_WRN("Uart %d wrote %d, expected %d", uartNum, tuyaWrote, idx+1);
     xSemaphoreGive(writeMutex);
-    return;
-  }
-  int idx = 5; // index to start of data section
-  tuyaCmd[3] = (uint8_t)(getNumber((const char*)wsMsg, true) & 0xFF); // command id
-  bool isDP = (tuyaCmd[3] == 6 || tuyaCmd[3] == 7) ? true : false;
-  if (isDP) {
-    tuyaCmd[6] = (uint8_t)(getNumber((const char*)wsMsg) & 0xFF); // datapoint id
-    tuyaCmd[7] = (uint8_t)(getNumber((const char*)wsMsg) & 0xFF); // data type
-    if (tuyaCmd[7] == 2) {
-      // decompose integer into big endian 4 bytes
-      int32_t intVal = getNumber((const char*)wsMsg);
-      for (int i = 0; i < 4; i++) tuyaCmd[13 - i] = intVal >> (8 * i);
-      idx = 13;
-    } else idx = 9; // all other types
-  }
-
-  // data part
-  int32_t thisNum;
-  while ((thisNum = getNumber((const char*)wsMsg)) != LONG_MIN) {
-    tuyaCmd[++idx] = (uint8_t)(thisNum & 0xFF);
-  } 
-
-  // derive rest of tuya command 
-  tuyaCmd[0] = 0x55; // header
-  tuyaCmd[1] = 0xaa; // header
-  tuyaCmd[2] = uartNum == 0 ? 0x00 : 0x03; // wifi sends version 0, mcu sends version 3
-  tuyaCmd[4] = (uint8_t)((idx - 5) >> 8); // high byte of data length
-  tuyaCmd[5] = (uint8_t)((idx - 5) & 0xFF); // low byte of data length
-  if (isDP) {
-    // datapoint data length
-    tuyaCmd[8] = (uint8_t)((idx - 9) >> 8); // high byte of data length
-    tuyaCmd[9] = (uint8_t)((idx - 9) & 0xFF); // low byte of data length
-  }
-  tuyaCmd[++idx] = 0; // checksum is modulo 256 of command content summation 
-  for (int i = 0; i < idx; i++) tuyaCmd[idx] += tuyaCmd[i]; 
-  
-  // send tuya command to selected uart
-  int tuyaWrote = uart_write_bytes((uart_port_t)(uartNum + uOffset), tuyaCmd, idx + 1);
-  if (tuyaWrote == idx + 1) formatTuya(uartNum, (const byte*)tuyaCmd, tuyaWrote, false);
-  else LOG_WRN("Uart %d wrote %d, expected %d", uartNum, tuyaWrote, idx+1);
-  xSemaphoreGive(writeMutex);
+  } // semaphore not yet ready
 }
